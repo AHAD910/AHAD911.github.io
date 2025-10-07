@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Matrix Mastermind</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');
+
+  body {
+    font-family: 'Poppins', sans-serif;
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(-45deg, #1a2a6c, #b21f1f, #fdbb2d, #21d4fd);
+    background-size: 400% 400%;
+    animation: gradientBG 10s ease infinite;
+    color: #fff;
+    text-align: center;
+    transition: all 0.5s ease;
+    overflow: hidden;
+  }
+
+  @keyframes gradientBG {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  h1 {
+    font-size: 2.5em;
+    margin-bottom: 10px;
+    text-shadow: 0 0 10px rgba(255,255,255,0.8);
+  }
+
+  button {
+    background: linear-gradient(90deg, #00c6ff, #0072ff);
+    border: none;
+    color: white;
+    padding: 12px 25px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 1.1em;
+    font-weight: 600;
+    margin: 8px;
+    transition: all 0.3s ease;
+    box-shadow: 0 0 10px #0072ff;
+  }
+
+  button:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 15px #00c6ff;
+  }
+
+  #matrix-container {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin: 20px 0;
+    animation: fadeIn 1s ease;
+  }
+
+  @keyframes fadeIn {
+    from {opacity: 0; transform: scale(0.8);}
+    to {opacity: 1; transform: scale(1);}
+  }
+
+  .matrix {
+    display: grid;
+    grid-template-columns: repeat(2, 70px);
+    gap: 8px;
+    background: rgba(255,255,255,0.1);
+    padding: 15px;
+    border-radius: 15px;
+    box-shadow: 0 0 10px rgba(255,255,255,0.2);
+  }
+
+  .matrix div, input {
+    width: 60px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.15);
+    color: #fff;
+    font-weight: bold;
+  }
+
+  input {
+    border: 2px solid rgba(255,255,255,0.3);
+    background: rgba(0,0,0,0.3);
+    color: white;
+    font-size: 1.1em;
+    text-align: center;
+  }
+
+  #scoreboard {
+    margin-top: 10px;
+    font-size: 1.1em;
+    background: rgba(255,255,255,0.1);
+    padding: 10px 20px;
+    border-radius: 10px;
+    box-shadow: 0 0 10px rgba(255,255,255,0.2);
+  }
+
+  section {
+    display: none;
+    animation: fadeIn 0.6s ease;
+  }
+
+  #home-screen {
+    display: block;
+  }
+
+  #game-over-screen h1 {
+    font-size: 3em;
+    color: #ff4b2b;
+    text-shadow: 0 0 20px #ff4b2b;
+  }
+</style>
+</head>
+<body>
+  <!-- Homepage -->
+  <section id="home-screen">
+    <h1>🎯 Matrix Mastermind</h1>
+    <p>Sharpen your mind with matrix challenges!</p>
+    <button id="startBtn">Start Game</button>
+  </section>
+
+  <!-- Game Screen -->
+  <section id="game-screen">
+    <h1>Matrix Challenge</h1>
+    <div id="matrix-container"></div>
+    <div>
+      <button id="checkBtn">Check Answer</button>
+      <button id="nextBtn">Next</button>
+    </div>
+    <div id="scoreboard">Score: <span id="score">0</span> | Lives: <span id="lives">3</span></div>
+  </section>
+
+  <!-- Game Over Screen -->
+  <section id="game-over-screen">
+    <h1>💀 Game Over!</h1>
+    <p>Your final score: <span id="finalScore">0</span></p>
+    <button id="replayBtn">Play Again</button>
+  </section>
+
+<script>
+let score = 0;
+let lives = 3;
+let A, B, correct;
+let operation;
+
+const startBtn = document.getElementById("startBtn");
+const checkBtn = document.getElementById("checkBtn");
+const nextBtn = document.getElementById("nextBtn");
+const replayBtn = document.getElementById("replayBtn");
+const scoreEl = document.getElementById("score");
+const livesEl = document.getElementById("lives");
+const finalScoreEl = document.getElementById("finalScore");
+const matrixContainer = document.getElementById("matrix-container");
+
+// 🎵 Optional Sound Effects
+const soundCorrect = new Audio("https://cdn.pixabay.com/audio/2022/03/15/audio_9bb1c55f9c.mp3");
+const soundWrong = new Audio("https://cdn.pixabay.com/audio/2022/03/15/audio_109a93b8c9.mp3");
+const soundGameOver = new Audio("https://cdn.pixabay.com/audio/2022/03/15/audio_d7394e166e.mp3");
+
+function generateMatrix(r, c) {
+  return Array.from({ length: r }, () =>
+    Array.from({ length: c }, () => Math.floor(Math.random() * 9))
+  );
+}
+
+function addMatrices(A, B) {
+  return A.map((r, i) => r.map((v, j) => v + B[i][j]));
+}
+function subtractMatrices(A, B) {
+  return A.map((r, i) => r.map((v, j) => v - B[i][j]));
+}
+function multiplyMatrices(A, B) {
+  const res = Array.from({ length: 2 }, () => [0, 0]);
+  for (let i = 0; i < 2; i++)
+    for (let j = 0; j < 2; j++)
+      for (let k = 0; k < 2; k++) res[i][j] += A[i][k] * B[k][j];
+  return res;
+}
+
+function createInputGrid(r, c) {
+  const g = document.createElement("div");
+  g.className = "matrix";
+  for (let i = 0; i < r * c; i++) {
+    const inp = document.createElement("input");
+    inp.type = "number";
+    g.appendChild(inp);
+  }
+  return g;
+}
+
+function startNewRound() {
+  matrixContainer.innerHTML = "";
+  const r = 2, c = 2;
+  A = generateMatrix(r, c);
+  B = generateMatrix(r, c);
+  operation = ["add", "subtract", "multiply"][Math.floor(Math.random() * 3)];
+
+  const mA = document.createElement("div");
+  mA.className = "matrix";
+  A.flat().forEach(v => { const d = document.createElement("div"); d.textContent = v; mA.appendChild(d); });
+
+  const mB = document.createElement("div");
+  mB.className = "matrix";
+  B.flat().forEach(v => { const d = document.createElement("div"); d.textContent = v; mB.appendChild(d); });
+
+  const sign = document.createElement("h2");
+  sign.textContent = operation === "add" ? "+" : operation === "subtract" ? "-" : "×";
+
+  const inputGrid = createInputGrid(r, c);
+
+  matrixContainer.append(mA, sign, mB, document.createElement("h2"), inputGrid);
+
+  correct = operation === "add" ? addMatrices(A, B)
+          : operation === "subtract" ? subtractMatrices(A, B)
+          : multiplyMatrices(A, B);
+}
+
+checkBtn.addEventListener("click", () => {
+  const inputs = document.querySelectorAll("#matrix-container input");
+  let correctFlag = true;
+  for (let i = 0; i < 2; i++)
+    for (let j = 0; j < 2; j++) {
+      const val = parseInt(inputs[i * 2 + j].value || "0");
+      if (val !== correct[i][j]) correctFlag = false;
+    }
+
+  if (correctFlag) {
+    score += 10;
+    soundCorrect.play();
+    alert("✅ Correct!");
+  } else {
+    lives--;
+    soundWrong.play();
+    alert("❌ Wrong Answer!");
+    if (lives <= 0) {
+      soundGameOver.play();
+      document.getElementById("game-screen").style.display = "none";
+      document.getElementById("game-over-screen").style.display = "block";
+      finalScoreEl.textContent = score;
+      return;
+    }
+  }
+  scoreEl.textContent = score;
+  livesEl.textContent = lives;
+});
+
+nextBtn.addEventListener("click", startNewRound);
+
+startBtn.addEventListener("click", () => {
+  document.getElementById("home-screen").style.display = "none";
+  document.getElementById("game-screen").style.display = "block";
+  startNewRound();
+});
+
+replayBtn.addEventListener("click", () => {
+  score = 0; lives = 3;
+  scoreEl.textContent = score;
+  livesEl.textContent = lives;
+  document.getElementById("game-over-screen").style.display = "none";
+  document.getElementById("game-screen").style.display = "block";
+  startNewRound();
+});
+</script>
+</body>
+</html>
